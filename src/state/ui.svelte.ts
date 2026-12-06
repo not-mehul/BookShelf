@@ -1,5 +1,6 @@
 // Which dialog is open. One at a time: opening another replaces it.
 
+import { navigate } from 'dusk-dawn';
 import type { SharePrefill } from '../util/share-intake';
 import type { EntryStatus, EntryType } from '../types';
 
@@ -15,8 +16,8 @@ export interface AddSeed {
 export interface AddOptions {
   /** Text shared into the app: prefills the quote form and the search query. */
   prefill?: SharePrefill;
-  /** Skip the medium picker: the quote form, or a search of `searchType`. */
-  startWith?: 'quote' | 'search';
+  /** Skip the medium picker: the quote form, or a search (or the hand-entry form) for `searchType`. */
+  startWith?: 'quote' | 'search' | 'manual';
   searchType?: Exclude<EntryType, 'quote'>;
   /** Pre-link a new quote to this entry. */
   linkedEntryId?: string;
@@ -27,9 +28,8 @@ export interface AddOptions {
 }
 
 export type Modal =
-  | { kind: 'entry'; id: string }
+  | { kind: 'entry'; id: string; edit?: boolean }
   | { kind: 'add'; options: AddOptions }
-  | { kind: 'settings' }
   | { kind: 'refresh' }
   | { kind: 'stats' }
   | { kind: 'queue' }
@@ -82,6 +82,33 @@ class UiState {
     this.modal = null;
   }
 
+  /** Just added: the shelf shows it once its dialog has gone (style.md §11.2). */
+  fresh = $state<string | null>(null);
+
+  /** A new entry saved: open it, and mark it for the shelf to scroll to and light. */
+  added(id: string): void {
+    this.fresh = id;
+    this.openEntry(id);
+  }
+
+  // ── Settings: a screen of its own (style.md §8.17) ─────────────
+
+  settingsOpen = $state(false);
+
+  /** Opens Settings over the library, closing any dialog; it slides in (style.md §11.2). */
+  openSettings(): void {
+    void navigate(this.modal ? 'none' : 'forward', () => {
+      this.modal = null;
+      this.settingsOpen = true;
+    });
+  }
+
+  /** Back to the library, as it was left, sliding back. */
+  closeSettings(): void {
+    if (!this.settingsOpen) return;
+    void navigate('back', () => (this.settingsOpen = false));
+  }
+
   // ── Toast ─────────────────────────────────────────────────────
 
   toast = $state.raw<Toast | null>(null);
@@ -93,6 +120,31 @@ class UiState {
     if (!this.toast?.leaving) this.toast?.action?.dismissed?.();
     this.toast = { message, kind, key: ++this.toastKey, action };
     this.resumeToast();
+  }
+
+  // ── Half-filled forms (style.md §8.12) ────────────────────────
+
+  private drafts = new Map<string, unknown>();
+
+  /**
+   * A form closed with something typed and not saved: it goes, with Undo,
+   * which keeps the draft for the form to take and reopens it.
+   */
+  discarded(key: string, draft: unknown, reopen: () => void): void {
+    this.notify('Discarded your draft.', 'success', {
+      label: 'Undo',
+      run: () => {
+        this.drafts.set(key, draft);
+        reopen();
+      }
+    });
+  }
+
+  /** The draft Undo brought back for this form, once. */
+  takeDraft<T>(key: string): T | undefined {
+    const draft = this.drafts.get(key) as T | undefined;
+    this.drafts.delete(key);
+    return draft;
   }
 
   /** Holds the toast on screen while it is touched or hovered. */

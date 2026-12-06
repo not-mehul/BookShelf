@@ -51,6 +51,8 @@ async function open(page, theme) {
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'Settings' }).first().click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/visual-shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported \d+ entries/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
@@ -81,7 +83,7 @@ for (const theme of ['dark', 'light']) {
       await shot(page, `${name}-library`);
       await page.getByRole('button', { name: 'More library actions' }).click();
       await shot(page, `${name}-library-menu`);
-      await page.getByRole('menuitem', { name: 'Show as a list' }).click();
+      await page.locator('dialog[open]').getByRole('button', { name: 'Show as a list' }).click();
       await shot(page, `${name}-library-list`);
     });
 
@@ -110,9 +112,11 @@ for (const theme of ['dark', 'light']) {
       await page.getByRole('button', { name: 'Settings' }).first().click();
       await shot(page, `${name}-settings`);
       await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'More library actions' }).click();
       await page.getByRole('button', { name: 'Stats', exact: true }).click();
       await shot(page, `${name}-stats`);
       await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'More library actions' }).click();
       await page.getByRole('button', { name: 'Queue', exact: true }).click();
       await shot(page, `${name}-queue`);
     });

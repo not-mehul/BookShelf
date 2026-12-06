@@ -1,14 +1,14 @@
 <script lang="ts">
-  // An entry's actions, in its sheet's bar: Edit, Find a match, Share and
-  // Delete. Deleting can
-  // be undone for a few seconds instead of being confirmed (style.md §8.12).
+  // An entry's actions, in its sheet's bar: the More menu (style.md §8.24) of
+  // Edit, Find a match, Share and Delete. Deleting can be undone for a few
+  // seconds instead of being confirmed (style.md §8.12).
   import { lacksMatch } from '../../api/match';
   import { shelf } from '../../state/shelf.svelte';
   import { ui } from '../../state/ui.svelte';
   import type { CatalogEntry } from '../../types';
   import { deleteEntries, restoreEntries } from '../../util/bulk';
   import { messageOf } from '../../util/errors';
-  import OverflowMenu, { type MenuItem } from '../OverflowMenu.svelte';
+  import MoreMenu, { type MenuItem } from '../MoreMenu.svelte';
 
   interface Props {
     entry: CatalogEntry;
@@ -49,4 +49,8 @@
   ]);
 </script>
 
-<OverflowMenu label="Actions for this entry" {items} />
+<MoreMenu
+  label="Actions for this entry"
+  title={entry.type === 'quote' ? 'Quote' : entry.title}
+  rows={items}
+/>

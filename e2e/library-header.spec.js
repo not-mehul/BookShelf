@@ -1,10 +1,12 @@
 // The library's media tabs (icons, the chosen one with its word), the count
-// under them, and the floating bar that brings the tabs back on scroll-up.
+// under them, and the tabs pinned under the status bar as the shelf scrolls.
 import { test, expect } from './app-test.js';
 
 async function importFixture(page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText('Imported 7 entries')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
@@ -16,7 +18,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('the tabs are icons, the chosen one shows its word, and the count sits under them', async ({ page }) => {
-  const tabs = page.locator('.lib-types-row');
+  const tabs = page.locator('.lib-tabs');
   const words = tabs.locator('.icon-tab-word');
   await expect(tabs.getByRole('tab', { name: 'All' })).toHaveAttribute('aria-selected', 'true');
   // No counts on the tabs: one count, for what the tab shows, under them.
@@ -38,42 +40,23 @@ test('the tabs are icons, the chosen one shows its word, and the count sits unde
   await expect(page.locator('.lib-count')).toHaveText('1 TV show');
 });
 
-test('scrolling back up a little brings the tabs back in a floating bar', async ({ page }) => {
+test('the tabs stay pinned at the top as the shelf scrolls, on a strip once they stick', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 700 });
-  const bar = page.locator('.floating-bar');
-  await expect(bar).not.toHaveClass(/is-shown/);
-  // Hidden from touch and screen readers until it slides in.
+  const bar = page.locator('.lib-tabs');
+  await expect(bar).not.toHaveClass(/is-stuck/);
+  // One set of tabs, never a copy.
   await expect(page.getByRole('tablist', { name: 'Show' })).toHaveCount(1);
 
   await page.mouse.move(200, 400);
   for (let i = 0; i < 10; i++) await page.mouse.wheel(0, 150);
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(900);
-  await expect(bar).not.toHaveClass(/is-shown/);
+  await expect(bar).toHaveClass(/is-stuck/);
+  await expect(bar).toBeInViewport();
+  expect((await bar.boundingBox()).y).toBeLessThan(4);
 
-  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -20);
-  await expect(bar).toHaveClass(/is-shown/);
-  await expect(page.getByRole('tablist', { name: 'Show' })).toHaveCount(2);
-  // The tabs, with the wordmark and Settings above them; the theme lives in Settings.
-  await expect(bar.getByRole('switch')).toHaveCount(0);
-  await expect(bar.getByRole('button', { name: 'Settings' })).toHaveCount(1);
-
-  // A few pixels of jitter don't hide it; scrolling down does.
-  await page.mouse.wheel(0, 4);
-  await expect(bar).toHaveClass(/is-shown/);
-  await page.mouse.wheel(0, 120);
-  await expect(bar).not.toHaveClass(/is-shown/);
-
-  // Choosing a tab from the bar shows that shelf from its start.
-  for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -20);
-  await expect(bar).toHaveClass(/is-shown/);
-  await expect(bar).toHaveCSS('transform', 'none'); // finished sliding in
-  const books = bar.getByRole('tab', { name: 'Books' });
-  const box = await books.boundingBox();
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(page.locator('.lib-types-row').getByRole('tab', { name: 'Books' })).toHaveAttribute(
-    'aria-selected',
-    'true'
-  );
-  await expect(page.locator('.lib-types-row')).toBeInViewport();
-  await expect(bar).not.toHaveClass(/is-shown/);
+  // Choosing a tab while pinned shows that shelf from its start.
+  await bar.getByRole('tab', { name: 'Books' }).click();
+  await expect(bar.getByRole('tab', { name: 'Books' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.lib-count')).toHaveText('4 books');
+  await expect(page.locator('.lib-count')).toBeInViewport();
 });

@@ -34,21 +34,25 @@ test('no shelf tabs or Markdown export; a big tab draws its first entries, then 
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ version: 2, entries }))
   });
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText('Imported 180 entries')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
 
   await expect(page.getByRole('group', { name: 'Shelf' })).toHaveCount(0);
   await page.getByRole('button', { name: 'More library actions' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Show as a list', 'Select entries']);
+  // The More menu: Stats and Queue as tiles, then the view's rows.
+  await expect(page.locator('.menu-tile')).toHaveText(['Stats', 'Queue']);
+  await expect(page.locator('.menu-row')).toHaveText(['Show as a list', 'Select entries']);
   await page.keyboard.press('Escape');
 
-  await page.locator('.lib-types-row').getByRole('tab', { name: 'Movies' }).click();
+  await page.locator('.lib-tabs').getByRole('tab', { name: 'Movies' }).click();
   await expect(page.locator('.entry-card')).toHaveCount(30);
   // Back to Books: the tab answers at once, the first batch follows, and the
   // rest waits for the tab's word to open.
-  await page.locator('.lib-types-row').getByRole('tab', { name: 'Books' }).click();
-  await expect(page.locator('.lib-types-row').getByRole('tab', { name: 'Books' })).toHaveAttribute(
+  await page.locator('.lib-tabs').getByRole('tab', { name: 'Books' }).click();
+  await expect(page.locator('.lib-tabs').getByRole('tab', { name: 'Books' })).toHaveAttribute(
     'aria-selected',
     'true'
   );
@@ -64,6 +68,8 @@ test('the library sorts by the day things were finished', async ({ page }) => {
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'Settings' }).first().click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/visual-shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported \d+ entries/)).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('combobox', { name: 'Sort by' }).click();

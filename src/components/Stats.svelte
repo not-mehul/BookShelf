@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Select } from 'dusk-dawn';
+  import { Select, countUp } from 'dusk-dawn';
   import { shelf } from '../state/shelf.svelte';
   import { ui } from '../state/ui.svelte';
   import { plural } from '../util/labels';
@@ -86,9 +86,12 @@
   const hours = $derived(hoursWatched(entries));
 </script>
 
-{#snippet tile(value: number | string, label: string)}
+<!-- Each number counts up as the page opens or the year changes (style.md §11.2). -->
+{#snippet tile(value: number, label: string)}
   <div class="stat-tile">
-    <div class="t-stat">{value}</div>
+    <div class="t-stat" use:countUp={{ value, format: (n) => n.toLocaleString() }}>
+      {value.toLocaleString()}
+    </div>
     <div class="t-field-label">{label}</div>
   </div>
 {/snippet}
@@ -119,7 +122,7 @@
       {#if finishes.length}
         <div class="hairline-grid stats-grid">
           {@render tile(byType.book, 'Books')}
-          {#if pages}{@render tile(pages.toLocaleString(), 'Pages')}{/if}
+          {#if pages}{@render tile(pages, 'Pages')}{/if}
           {#if byType.movie}{@render tile(byType.movie, 'Films')}{/if}
           {#if byType.tv}{@render tile(byType.tv, 'Shows')}{/if}
           {#if median != null}{@render tile(median, 'Days a book')}{/if}
@@ -174,7 +177,7 @@
           {#if finished}{@render tile(finished, 'Finished')}{/if}
           {#if stopped}{@render tile(stopped, 'Did not finish')}{/if}
           {#if reread}{@render tile(reread, 'Returned to')}{/if}
-          {#if hours}{@render tile(hours.toLocaleString(), 'Hours watched')}{/if}
+          {#if hours}{@render tile(hours, 'Hours watched')}{/if}
         </div>
       {/if}
 

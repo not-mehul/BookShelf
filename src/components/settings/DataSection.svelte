@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { importJson } from '../../export/json';
+  import { RestorePreview, WavyProgress, type RestoreRow } from 'dusk-dawn';
+  import { readBackup, restoreBackup, type Backup } from '../../export/json';
   import { importCatalogExport, type CatalogSource } from '../../export/catalog-import';
   import { shelf } from '../../state/shelf.svelte';
   import { messageOf } from '../../util/errors';
@@ -8,6 +9,9 @@
   import { findDuplicates, markNotDuplicates, mergeDuplicate } from '../../util/duplicates';
   import { plural, TYPE_NOUN } from '../../util/labels';
   import { ui } from '../../state/ui.svelte';
+  import type { EntryType } from '../../types';
+  import Modal from '../Modal.svelte';
+  import ModalHead from '../ModalHead.svelte';
 
   // Restore, import, refresh and tidy: one settings row each (style.md §8.17).
   let notice = $state<{ text: string; kind: 'ok' | 'err' } | null>(null);
@@ -18,21 +22,55 @@
   // Inline status line (the Android WebView has no window.alert).
   const say = (text: string, kind: 'ok' | 'err' = 'ok') => (notice = { text, kind });
 
-  // Read a chosen file and import it.
+  // A chosen backup is read and shown beside the shelf first; nothing
+  // changes until Merge or Replace (style.md §8.27).
+  let pending = $state.raw<{ backup: Backup; made: string; rows: RestoreRow[] } | null>(null);
+  const KINDS: [EntryType, string][] = [
+    ['book', 'Books'],
+    ['movie', 'Films'],
+    ['tv', 'Shows'],
+    ['quote', 'Quotes']
+  ];
   async function restore(input: HTMLInputElement) {
     const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
+    try {
+      const backup = readBackup(await file.text());
+      const when = new Date(backup.savedAt ?? file.lastModified);
+      const made = `Saved on ${when.toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })} at ${when.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+      const count = (list: readonly { type: EntryType }[], type: EntryType) =>
+        list.filter((e) => e.type === type).length;
+      const rows: RestoreRow[] = [
+        { label: 'Entries', here: shelf.entries.length, backup: backup.records.length },
+        ...KINDS.map(([type, label]) => ({
+          label,
+          here: count(shelf.entries, type),
+          backup: count(backup.records, type)
+        }))
+      ];
+      pending = { backup, made, rows };
+    } catch (err) {
+      say('Import failed: ' + messageOf(err), 'err');
+    }
+  }
+  async function confirmRestore(mode: 'merge' | 'replace') {
+    if (!pending) return;
+    const { backup } = pending;
     busy = 'json';
     try {
-      const { imported, skippedInvalid } = await importJson(await file.text());
-      const skipped = skippedInvalid ? `, left out ${skippedInvalid} that couldn’t be read` : '';
-      say(`Imported ${imported} entries${skipped}.`);
+      const r = await restoreBackup(backup, mode);
+      const skipped = backup.skippedInvalid
+        ? `, left out ${backup.skippedInvalid} that couldn’t be read`
+        : '';
+      const gone = r.removed ? `, removed ${r.removed} not in it` : '';
+      say(`Imported ${backup.records.length} entries${skipped}${gone}.`);
       shelf.changed();
     } catch (err) {
       say('Import failed: ' + messageOf(err), 'err');
     } finally {
       busy = null;
-      input.value = '';
+      pending = null;
     }
   }
 
@@ -89,18 +127,20 @@
       .join(' · ');
 </script>
 
-{#snippet row(label: string, hint: string, action: string, run: () => void)}
+{#snippet row(label: string, hint: string, action: string, run: () => void, working = false)}
   <div class="settings-row">
     <div class="settings-row-text">
-      <div class="settings-row-label">{label}</div>
-      <div class="field-hint">{hint}</div>
+      <span class="settings-row-title">{label}</span>
+      <span class="settings-row-hint">{hint}</span>
+      <!-- Long work shows it is going, with the button saying what (style.md §8.21). -->
+      {#if working}<WavyProgress label={action} />{/if}
     </div>
     <button type="button" class="btn btn-muted btn-sm" disabled={busy !== null} onclick={run}>{action}</button
     >
   </div>
 {/snippet}
 
-<h3 class="settings-section-heading" id="set-data">Your data</h3>
+<h2 class="t-section-label" id="set-data">Your data</h2>
 <input
   bind:this={jsonInput}
   type="file"
@@ -117,18 +157,20 @@
   onchange={(ev) => importCatalog(ev.currentTarget)}
 />
 <!-- Settings rows (style.md §8.17): what it is and a hint, the action on the right. -->
-<div class="settings-rows">
+<div class="panel settings-group" role="group" aria-labelledby="set-data">
   {@render row(
     'Restore a backup',
     'A BookShelf backup file. Restoring the same file again never duplicates entries.',
     busy === 'json' ? 'Restoring…' : 'Restore',
-    () => jsonInput?.click()
+    () => jsonInput?.click(),
+    busy === 'json'
   )}
   {@render row(
     'Import from Goodreads, StoryGraph or Letterboxd',
     'Pick the CSV, or Letterboxd’s zip as it is. Anything already here only gains what it was missing.',
     busy === 'catalog' ? 'Importing…' : 'Import',
-    () => catalogInput?.click()
+    () => catalogInput?.click(),
+    busy === 'catalog'
   )}
   {@render row(
     'Library refresh',
@@ -140,12 +182,12 @@
   )}
   <div class="settings-row">
     <div class="settings-row-text">
-      <div class="settings-row-label">Duplicate check</div>
-      <div class="field-hint">
+      <span class="settings-row-title">Duplicate check</span>
+      <span class="settings-row-hint">
         {pairs.length
           ? `${plural(pairs.length, 'pair looks', 'pairs look')} like the same thing twice.`
           : 'No copies of the same thing found.'}
-      </div>
+      </span>
     </div>
     <button
       type="button"
@@ -188,7 +230,41 @@
   {notice?.text ?? ''}
 </div>
 
+{#if pending}
+  <Modal contentKey={0} sheet={false} onclose={() => busy !== 'json' && (pending = null)}>
+    <ModalHead eyebrow="Your data" title="Restore this backup?" />
+    <div class="restore-body">
+      <RestorePreview
+        made={pending.made}
+        rows={pending.rows}
+        busy={busy === 'json'}
+        labels={{
+          what: 'What',
+          here: 'This phone',
+          backup: 'Backup',
+          mode: 'This phone already has some of it',
+          merge: 'Merge',
+          replace: 'Replace',
+          mergeHint: 'Adds what the backup has and keeps what only this phone has.',
+          replaceHint: 'Leaves only what the backup has. Everything else on this phone is deleted.',
+          cancel: 'Cancel'
+        }}
+        onconfirm={confirmRestore}
+        oncancel={() => (pending = null)}
+      />
+    </div>
+  </Modal>
+{/if}
+
 <style>
+  .restore-body {
+    padding: 0 2rem var(--space-5);
+  }
+  @media (max-width: 639px) {
+    .restore-body {
+      padding: 0 1.25rem var(--space-5);
+    }
+  }
   .dup-list {
     list-style: none;
     margin: 0;

@@ -61,6 +61,7 @@
 </script>
 
 <script lang="ts">
+  import { letGoOf, sheetDrag } from 'dusk-dawn';
   import { setContext, tick } from 'svelte';
   import { cubicIn } from 'svelte/easing';
   import { pushBackHandler } from '../platform/native';
@@ -75,11 +76,13 @@
      * jump as their content changes. From 900px up, a centred modal.
      */
     size?: 'auto' | 'full';
+    /** On a phone, rise from the bottom (forms, long lists); else a centred modal (style.md §8.10). */
+    sheet?: boolean;
     onclose: () => void;
     children: Snippet;
   }
 
-  let { contentKey, size = 'auto', onclose, children }: Props = $props();
+  let { contentKey, size = 'auto', sheet = true, onclose, children }: Props = $props();
   let dialog: HTMLDialogElement;
   let card: HTMLDivElement;
   let closeBtn: HTMLButtonElement;
@@ -118,15 +121,17 @@
       release();
       if (dialog.open) dialog.close();
       unlock();
-      if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+      // Back to where it was opened from, unless the person has moved on while it left.
+      const now = document.activeElement;
+      if (returnTo?.isConnected && (!now || now === document.body || dialog.contains(now)))
+        returnTo.focus({ preventScroll: true });
     };
   });
 
   /**
    * Hold the page still behind the dialog. Hiding its overflow isn't enough
    * on a phone (a finger still scrolls it), so the page is pinned where it
-   * was and put back on close. html.is-locked tells the floating bar to
-   * ignore the jump.
+   * was and put back on close. html.is-locked says the page is held.
    */
   function lockPageScroll() {
     const y = window.scrollY;
@@ -141,26 +146,50 @@
     };
   }
 
-  // Closing: the sheet slides back down (a centred modal sinks and fades) as
-  // the backdrop clears. The dialog stays open until both have finished.
+  // A sheet follows the finger down from its bar; let go past 80px and it
+  // closes, and the backdrop lightens as it is pulled (sheetDrag, style.md §8.11).
+  // Only while it is a sheet: a centred dialog stays put.
+  function dragDown(node: HTMLElement) {
+    if (!sheet) return;
+    const drag = sheetDrag(node, { onclose: () => onclose() });
+    return () => {
+      drag.destroy();
+      node.querySelector('.is-grip')?.classList.remove('is-grip');
+    };
+  }
+  const dragged = () => Number(card?.dataset.dragged) || 0;
+
+  // Closing: the sheet slides back down from wherever a drag left it (a
+  // centred modal sinks and fades) as the backdrop clears. The dialog lets go
+  // as it starts (letGoOf): closed, so the next tap or Escape reaches what is
+  // under it, and drawn until both have finished. Each returns a function, so
+  // Svelte asks again every time the dialog leaves.
   const CLOSE_MS = 280;
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function leaveBackdrop(_node: Element) {
-    return {
-      duration: calm() ? 0 : CLOSE_MS,
-      css: (t: number) =>
-        `background-color: color-mix(in srgb, var(--modal-backdrop) ${(t * 100).toFixed(1)}%, transparent)`
+  function leaveBackdrop(node: HTMLElement) {
+    return () => {
+      if (calm()) return { duration: 0 };
+      const dim = Math.max(0.35, 1 - dragged() / 320);
+      return {
+        duration: CLOSE_MS,
+        tick: letGoOf(node, CLOSE_MS),
+        css: (t: number) =>
+          `background-color: color-mix(in srgb, var(--modal-backdrop) ${(dim * t * 100).toFixed(1)}%, transparent)`
+      };
     };
   }
   function leaveCard(_node: Element) {
-    const sheet = matchMedia('(max-width: 899px)').matches;
-    return {
-      duration: calm() ? 0 : CLOSE_MS,
-      easing: cubicIn,
-      css: (t: number, u: number) =>
-        sheet
-          ? `transform: translateY(${(u * 100).toFixed(2)}%)`
-          : `opacity: ${t}; transform: translateY(${(u * 12).toFixed(2)}px) scale(${1 - u * 0.02})`
+    return () => {
+      const rising = sheet && matchMedia('(max-width: 899px)').matches;
+      const from = dragged();
+      return {
+        duration: calm() ? 0 : CLOSE_MS,
+        easing: cubicIn,
+        css: (t: number, u: number) =>
+          rising
+            ? `transform: translateY(calc(${(from * t).toFixed(1)}px + ${(u * 100).toFixed(2)}%))`
+            : `opacity: ${t}; transform: translateY(${(u * 12).toFixed(2)}px) scale(${1 - u * 0.02})`
+      };
     };
   }
 
@@ -174,7 +203,8 @@
 
 <dialog
   bind:this={dialog}
-  class="modal-dialog is-sheet"
+  class="modal-dialog"
+  class:is-sheet={sheet}
   class:is-full={size === 'full'}
   aria-labelledby="modal-title"
   out:leaveBackdrop
@@ -187,12 +217,18 @@
     onclose();
   }}
 >
-  <div class="modal-card" bind:this={card} out:leaveCard onscroll={() => (scrolled = card.scrollTop > 4)}>
-    <div class="sheet-bar" class:is-scrolled={scrolled} class:is-titled={bar.titleShown}>
+  <div
+    class="modal-card"
+    bind:this={card}
+    out:leaveCard
+    {@attach dragDown}
+    onscroll={() => (scrolled = card.scrollTop > 4)}
+  >
+    <div class="sheet-bar sheet-grip" class:is-scrolled={scrolled} class:is-titled={bar.titleShown}>
       <div class="sheet-handle" aria-hidden="true"></div>
       {#if bar.back}
         <button type="button" class="btn-icon modal-back" aria-label="Back" onclick={bar.back}>
-          <Icon name="arrowLeft" />
+          <Icon name="chevronLeft" />
         </button>
       {/if}
       <div class="sheet-bar-title" aria-hidden="true">{bar.titleShown ? bar.title : ''}</div>

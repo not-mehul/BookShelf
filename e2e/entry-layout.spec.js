@@ -7,6 +7,8 @@ async function openArrival(page, width) {
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText('Imported 7 entries')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('.entry-card', { hasText: 'Arrival' }).click();

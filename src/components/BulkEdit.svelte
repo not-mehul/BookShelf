@@ -81,7 +81,7 @@
   {#if error}
     <div class="msg-error">{error}</div>
   {/if}
-  <div class="modal-actions add-form-actions">
+  <div class="modal-actions add-form-actions" data-sheet-foot>
     <button type="submit" class="btn btn-primary" disabled={busy}
       ><Icon name="check" /> Apply to {ids.length}</button
     >

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { hold } from 'dusk-dawn';
   import { thumbnailUrl } from '../db/database';
   import { ui } from '../state/ui.svelte';
   import { TYPE_LABEL } from '../util/labels';
@@ -18,7 +19,7 @@
     selecting: boolean;
     selected: boolean;
     ontoggle: (id: string) => void;
-    /** Long-press enters selection mode with this card selected. */
+    /** Press and hold (style.md §8.25) enters selection mode with this card selected. */
     onlongpress: (id: string) => void;
   }
 
@@ -31,16 +32,6 @@
     ontoggle,
     onlongpress
   }: Props = $props();
-
-  const LONG_PRESS_MS = 450;
-  let pressTimer: ReturnType<typeof setTimeout> | undefined;
-  let pressAt: { x: number; y: number } | null = null;
-  let longPressed = false;
-
-  function cancelPress() {
-    clearTimeout(pressTimer);
-    pressAt = null;
-  }
 
   const src = $derived(entry.type === 'quote' ? null : thumbnailUrl(entry) || entry.thumbnailUrl);
   // A thin meter for a show under way (from its ticked episodes), and a count
@@ -57,6 +48,7 @@
 <button
   type="button"
   class="entry-card dd-pressable"
+  data-entry={entry.id}
   class:dd-lift={layout === 'grid'}
   class:is-row={layout === 'list'}
   class:quote-card={entry.type === 'quote'}
@@ -64,26 +56,8 @@
   class:is-selected={selecting && selected}
   role={selecting ? 'checkbox' : undefined}
   aria-checked={selecting ? selected : undefined}
-  onpointerdown={(ev) => {
-    if (selecting) return;
-    longPressed = false;
-    pressAt = { x: ev.clientX, y: ev.clientY };
-    pressTimer = setTimeout(() => {
-      longPressed = true;
-      onlongpress(entry.id);
-    }, LONG_PRESS_MS);
-  }}
-  onpointermove={(ev) => {
-    if (pressAt && Math.hypot(ev.clientX - pressAt.x, ev.clientY - pressAt.y) > 10) cancelPress();
-  }}
-  onpointerup={cancelPress}
-  onpointercancel={cancelPress}
-  oncontextmenu={(ev) => !selecting && ev.preventDefault()}
+  use:hold={() => onlongpress(entry.id)}
   onclick={() => {
-    if (longPressed) {
-      longPressed = false; // the long-press already acted
-      return;
-    }
     if (selecting) ontoggle(entry.id);
     else ui.openEntry(entry.id);
   }}

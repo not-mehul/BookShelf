@@ -20,6 +20,8 @@
     if (options.startWith === 'quote') return { name: 'quote' };
     if (options.startWith === 'search' && options.searchType)
       return { name: 'search', type: options.searchType };
+    if (options.startWith === 'manual' && options.searchType)
+      return { name: 'manual', type: options.searchType };
     return { name: 'pick' };
   });
   let step = $state.raw<Step>(start);

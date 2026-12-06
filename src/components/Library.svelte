@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Select } from 'dusk-dawn';
+  import { Select, axisStage, markStuck, matchesQuery, searchKeys, showNew } from 'dusk-dawn';
   import { hatch } from '../util/delight';
   import { SvelteSet } from 'svelte/reactivity';
   import { tick, untrack } from 'svelte';
@@ -15,11 +15,9 @@
   import Icon from './Icon.svelte';
   import { IconTabs } from 'dusk-dawn';
   import type { Snippet } from 'svelte';
-  import FloatingBar from './FloatingBar.svelte';
   import HomeStrip from './HomeStrip.svelte';
   import LibraryEmpty from './LibraryEmpty.svelte';
-  import { foldText } from '../util/fold';
-  import OverflowMenu from './OverflowMenu.svelte';
+  import MoreMenu from './MoreMenu.svelte';
   import { loadView, saveView } from '../util/view-prefs';
   import { compareTitles } from '../util/text';
   import { hasTag } from '../util/tags';
@@ -67,8 +65,8 @@
   // Covers in a grid, or a denser list of rows (style.md §7.2).
   let layout = $state<Layout>(saved.layout === 'list' ? 'list' : 'grid');
   $effect(() => saveView({ type, sort, layout }));
-  let filterInput = $state<HTMLInputElement>();
-  let typesRow = $state<HTMLElement>();
+  let tabsAnchor = $state<HTMLElement>();
+  let tabsBar = $state<HTMLElement>();
   let query = $state('');
   let tag = $state<string | null>(null);
 
@@ -76,25 +74,22 @@
     let list = shelf.entries;
     if (type !== 'all') list = list.filter((e) => e.type === type);
     if (tag) list = list.filter((e) => hasTag(e.tags, tag!));
-    const q = foldText(query.trim());
-    if (q) {
+    // Every word, in any order, accents ignored (style.md §8.6).
+    if (query.trim()) {
       list = list.filter((e) =>
-        foldText(
-          [
-            e.title,
-            e.originalTitle,
-            e.quoteText,
-            e.summary,
-            e.notes,
-            e.source,
-            e.series?.name,
-            ...(e.creators || []),
-            ...(e.genres || []),
-            ...(e.tags || [])
-          ]
-            .filter(Boolean)
-            .join(' ')
-        ).includes(q)
+        matchesQuery(
+          query,
+          e.title,
+          e.originalTitle,
+          e.quoteText,
+          e.summary,
+          e.notes,
+          e.source,
+          e.series?.name,
+          e.creators ?? [],
+          e.genres ?? [],
+          e.tags ?? []
+        )
       );
     }
     return [...list].sort(SORTERS[sort]);
@@ -137,15 +132,16 @@
     };
   });
 
-  let grid = $state<HTMLElement>();
-  const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
   // The tab that looks chosen: it answers the tap at once, and the shelf
   // follows a frame later, once the tab has started to open.
   let tab = $state<TypeFilter>(untrack(() => type));
   let switching = 0;
 
-  /** Show another tab: the tab first, then its first entries easing in, then the rest. */
+  /**
+   * Show another tab: the tab first, then its first entries sliding in from
+   * the side the tab is on (axisStage, style.md §11.2), then the rest. Chosen
+   * from the pinned bar, the shelf starts from the top.
+   */
   function chooseType(id: TypeFilter) {
     if (id === tab) return;
     tab = id;
@@ -156,19 +152,53 @@
         quietUntil = performance.now() + TAB_SETTLE_MS;
         limit = FIRST_BATCH;
         type = id;
-        if (calm()) return;
-        void tick().then(() =>
-          grid?.animate(
-            [
-              { opacity: 0, transform: 'translateY(10px)' },
-              { opacity: 1, transform: 'none' }
-            ],
-            { duration: 420, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
-          )
-        );
+        if (tabsBar?.classList.contains('is-stuck') && tabsAnchor) {
+          const inset =
+            parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inset-top')) || 0;
+          window.scrollTo({
+            top: window.scrollY + tabsAnchor.getBoundingClientRect().top - inset,
+            behavior: 'instant'
+          });
+        }
       })
     );
   }
+  const typeIndex = $derived(TYPE_TABS.findIndex((t) => t.id === type));
+
+  // Something just added is scrolled to and lit once its dialog has gone and
+  // the page is free to scroll again (style.md §11.2), drawn first if it is
+  // further down than the shelf has drawn. If the shelf hasn't caught up with
+  // it in a moment (this tab or the filter hides it), it is let go.
+  $effect(() => {
+    const id = ui.fresh;
+    if (!id || ui.modal) return;
+    const at = visible.findIndex((e) => e.id === id);
+    if (at < 0) {
+      const timer = setTimeout(() => ui.fresh === id && (ui.fresh = null), 1500);
+      return () => clearTimeout(timer);
+    }
+    untrack(() => {
+      ui.fresh = null;
+      if (at >= limit) limit = at + 1;
+    });
+    const land = () => {
+      if (document.documentElement.classList.contains('is-locked')) requestAnimationFrame(land);
+      else showNew(document.querySelector(`.entry-grid [data-entry="${CSS.escape(id)}"]`));
+    };
+    void tick().then(() => requestAnimationFrame(land));
+  });
+
+  // The shelf settles in, card after card, the first time it appears
+  // (style.md §11.2), never again: not on the next batch, a tab or coming back from Settings.
+  // Shown again after Settings (where the shelf is hidden, and its animations
+  // would replay), it doesn't.
+  let arriving = $state(true);
+  $effect(() => {
+    if (arriving && ui.settingsOpen) arriving = false;
+    if (!arriving || !shelf.entries.length) return;
+    const timer = setTimeout(() => (arriving = false), 1200);
+    return () => clearTimeout(timer);
+  });
 
   // ── Selection mode ────────────────────────────────────────────
   let selecting = $state(false);
@@ -242,13 +272,6 @@
     // Escape leaves selection mode (when no dialog is open).
     if (document.querySelector('dialog[open]')) return;
     if (ev.key === 'Escape' && selecting) exitSelection();
-    // "/" jumps to the filter, as on most catalogs (not while typing elsewhere).
-    const typing =
-      ev.target instanceof HTMLElement && ev.target.closest('input, textarea, select, [contenteditable]');
-    if (ev.key === '/' && !typing && !ev.metaKey && !ev.ctrlKey && !ev.altKey) {
-      ev.preventDefault();
-      filterInput?.focus();
-    }
   }}
 />
 
@@ -258,38 +281,43 @@
 {#snippet tvIcon()}<Icon name={TYPE_ICON.tv} />{/snippet}
 {#snippet quoteIcon()}<Icon name={TYPE_ICON.quote} />{/snippet}
 
-<FloatingBar tabs={TYPE_TABS} value={tab} onselect={chooseType} anchor={typesRow} />
+<!-- The tabs stay pinned under the status bar as the shelf scrolls (style.md §8.5). -->
+<div class="lib-tabs-anchor" bind:this={tabsAnchor}></div>
+<nav class="lib-tabs tab-bar-sticky" use:markStuck bind:this={tabsBar} aria-label="Show">
+  <IconTabs tabs={TYPE_TABS} value={tab} label="Show" labels="selected" onselect={chooseType} />
+</nav>
 
 <div class="lib-header">
-  <div class="lib-types-row" bind:this={typesRow}>
-    <IconTabs tabs={TYPE_TABS} value={tab} label="Show" labels="selected" onselect={chooseType} />
-    <!-- What the tab shows, and what a filter or tag leaves of it. -->
-    <div class="lib-count">{countLine}</div>
-  </div>
+  <!-- What the tab shows, and what a filter or tag leaves of it. -->
+  <div class="lib-count">{countLine}</div>
 
   <div class="lib-tools-row">
-    <input
-      type="search"
-      class="input filter-input"
-      placeholder="Filter…"
-      aria-label="Filter library"
-      aria-keyshortcuts="/"
-      enterkeyhint="search"
-      bind:this={filterInput}
-      bind:value={query}
-      onkeydown={(ev) => {
-        if (ev.key === 'Escape' && query) {
-          ev.stopPropagation();
-          query = '';
-        }
-      }}
-    />
+    <label class="search-field filter-field">
+      <Icon name="search" />
+      <input
+        type="search"
+        class="input filter-input"
+        placeholder="Filter…"
+        aria-label="Filter library"
+        aria-keyshortcuts="/"
+        enterkeyhint="search"
+        bind:value={query}
+        use:searchKeys
+      />
+    </label>
     <div class="select-wrap select-wrap-sm">
       <Select class="select-sm" label="Sort by" bind:value={sort} options={SORT_OPTS} />
     </div>
-    <OverflowMenu
+    <!-- Stats and the queue don't earn a header button (style.md §8.8): they are
+         tiles in the library's More menu, over its view rows. -->
+    <MoreMenu
       label="More library actions"
-      items={[
+      title="Library"
+      tiles={[
+        { label: 'Stats', icon: 'chart', onselect: () => ui.open({ kind: 'stats' }) },
+        { label: 'Queue', icon: 'queue', onselect: () => ui.open({ kind: 'queue' }) }
+      ]}
+      rows={[
         {
           label: layout === 'list' ? 'Show as a grid' : 'Show as a list',
           icon: layout === 'list' ? 'grid' : 'list',
@@ -316,8 +344,9 @@
 <HomeStrip upNext={showUpNext} quote={showQuote} />
 
 <div
-  bind:this={grid}
   class="entry-grid"
+  class:dd-stagger={arriving}
+  use:axisStage={typeIndex}
   class:quote-grid={type === 'quote' && layout === 'grid'}
   class:is-list={layout === 'list'}
 >

@@ -256,7 +256,7 @@
     }}
   />
 {:else}
-  <ModalHead eyebrow="Your data" title="Library refresh" onback={() => ui.open({ kind: 'settings' })} />
+  <ModalHead eyebrow="Your data" title="Library refresh" onback={() => ui.close()} />
 
   <div class="refresh-body">
     {#if phase === 'checking'}

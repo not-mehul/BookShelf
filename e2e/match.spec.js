@@ -85,7 +85,7 @@ test('Find a match fills in an imported book and keeps what was there', async ({
     .locator('dialog[open]')
     .evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
   await page.getByRole('button', { name: 'Actions for this entry' }).click();
-  await page.getByRole('menuitem', { name: 'Find a match' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Find a match' }).click();
   await expect(page.getByRole('searchbox', { name: 'Search the catalog' })).toHaveValue('9780316129084');
   // The ISBN finds nothing here; the title does.
   await page.getByRole('searchbox', { name: 'Search the catalog' }).fill('Leviathan Wakes');
@@ -161,7 +161,7 @@ test('Library refresh finds matches, lets you choose, and fills in only what was
   expect((await stored(page, 'Les Misérables'))[0]).toMatchObject({ sourceId: 'lm2', summary: 'Valjean.' });
 
   // Back in Settings, nothing is left to refresh: Piranesi was left as it is.
-  await page.getByRole('button', { name: 'Back' }).click();
+  await page.locator('dialog[open]').getByRole('button', { name: 'Back' }).click();
   await expect(page.getByText('Everything on the shelf has its cover, synopsis and details.')).toBeVisible();
 });
 
@@ -191,6 +191,8 @@ test('two copies of a book merge into one from Settings', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(file))
   });
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported 2 entries/)).toBeVisible();
   await expect(page.getByText('1 pair looks like the same thing twice.')).toBeVisible();
   await page.getByRole('button', { name: 'Review' }).click();

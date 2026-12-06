@@ -63,19 +63,24 @@ test('phone layout: filter and sort share a row; settings has backup and no brow
   const filter = await page.locator('.filter-input').boundingBox();
   const sort = await page.getByRole('combobox', { name: 'Sort by' }).boundingBox();
   expect(Math.abs(filter.y + filter.height / 2 - (sort.y + sort.height / 2))).toBeLessThan(4);
-  // Stats and Queue sit with Settings in the header, not by the filter.
+  // The header's one action is Settings; Stats and Queue are in the More menu by the filter.
   const header = page.locator('.site-header');
-  await expect(header.getByRole('button')).toHaveCount(3);
-  for (const [i, name] of ['Stats', 'Queue', 'Settings'].entries())
-    await expect(header.getByRole('button').nth(i)).toHaveAccessibleName(name);
-  await expect(page.locator('.lib-tools-row').getByRole('button', { name: /Stats|Queue/ })).toHaveCount(0);
+  await expect(header.getByRole('button')).toHaveCount(1);
+  await expect(header.getByRole('button')).toHaveAccessibleName('Settings');
+  await expect(
+    page.locator('.lib-tools-row').getByRole('button', { name: 'More library actions' })
+  ).toHaveCount(1);
 
+  // Settings is a screen of its own, with Back, not a dialog.
   await page.getByRole('button', { name: 'Settings' }).click();
-  expect(await dialogName(page)).toBe('Preferences');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  await expect(page.locator('#settingsScreen .screen-header-title')).toHaveText('Settings');
+  await expect(page.locator('#settingsScreen .screen-header-title')).toBeFocused();
+  await expect(page.locator('.site-header')).toBeHidden();
   await expect(page.locator('.sync-section')).toHaveCount(1);
   // Search keys start folded away; the summary opens them.
   await expect(page.getByLabel('API key or read access token')).toBeHidden();
-  await page.locator('dialog[open] summary', { hasText: 'Films and TV' }).click();
+  await page.locator('#settingsScreen summary', { hasText: 'Films and TV' }).click();
   await expect(page.getByLabel('API key or read access token')).toBeVisible();
   await expect(page.getByLabel(/proxy/i)).toHaveCount(0);
   await expect(
@@ -84,24 +89,34 @@ test('phone layout: filter and sort share a row; settings has backup and no brow
   // One backup (the folder, on a schedule): no separate Back up, weekly copy or Markdown.
   await expect(page.getByRole('heading', { name: 'Backup' })).toBeVisible();
   for (const gone of ['Weekly backup', 'Back up', 'Import a Markdown export', 'Possible duplicates'])
-    await expect(page.locator('.settings-row-label', { hasText: new RegExp(`^${gone}$`) })).toHaveCount(0);
-  await expect(page.locator('.settings-row-label')).toContainText([
+    await expect(page.locator('.settings-row-title', { hasText: new RegExp(`^${gone}$`) })).toHaveCount(0);
+  await expect(page.locator('.settings-row-title')).toContainText([
     'Folder',
     'Restore a backup',
     'Import from Goodreads, StoryGraph or Letterboxd',
     'Library refresh',
     'Duplicate check'
   ]);
+
+  // Back returns to the library as it was.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.locator('#settingsScreen')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
 });
 
 test('an open sheet holds the page still behind it, and closing puts it back', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/visual-shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported \d+ entries/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
+  // Back on the shelf once the slide from Settings has finished (it takes taps until then).
+  await expect.poll(() => page.evaluate(() => !document.documentElement.dataset.vt)).toBe(true);
   const card = page.locator('.entry-card').nth(4);
-  await card.scrollIntoViewIfNeeded();
+  // Centred, clear of the pinned tabs, so the tap itself scrolls nothing.
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(100);
   await card.click();
@@ -114,8 +129,8 @@ test('an open sheet holds the page still behind it, and closing puts it back', a
   await expect(page.locator('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe('static');
-  // The floating tab bar didn't take the pinning for scrolling.
-  await expect(page.locator('.floating-bar')).not.toHaveClass(/is-shown/);
+  // The tabs are still pinned at the top, as they were before it opened.
+  await expect(page.locator('.lib-tabs')).toHaveClass(/is-stuck/);
 });
 
 test('hides easter eggs, counts them once, and lists the count in Settings', async ({ page }) => {
@@ -143,7 +158,7 @@ test('hides easter eggs, counts them once, and lists the count in Settings', asy
   );
 
   await page.getByRole('button', { name: 'Settings' }).click();
-  await expect(page.locator('#eggCount')).toHaveText('Easter eggs: 2 of 4 found');
+  await expect(page.locator('#eggCount')).toHaveText('2 of 4 found');
 });
 
 test('left alone, the library cat can be petted; nine pets and it is yours', async ({ page }) => {

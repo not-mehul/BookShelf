@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { draftChanged } from 'dusk-dawn';
+  import { untrack } from 'svelte';
   import { saveEntry } from '../../db/database';
   import { shelf } from '../../state/shelf.svelte';
   import { ui } from '../../state/ui.svelte';
@@ -18,12 +20,23 @@
   }
 
   let { type, onback }: Props = $props();
-  let title = $state('');
-  let creators = $state('');
-  let year = $state('');
-  let genres = $state('');
-  let cover = $state('');
-  let summary = $state('');
+  // Closed half-filled, the draft goes with Undo, which brings it back here (style.md §8.12).
+  const key = untrack(() => `manual:${type}`);
+  const blank = { title: '', creators: '', year: '', genres: '', cover: '', summary: '' };
+  const start = ui.takeDraft<typeof blank>(key) ?? blank;
+  let title = $state(start.title);
+  let creators = $state(start.creators);
+  let year = $state(start.year);
+  let genres = $state(start.genres);
+  let cover = $state(start.cover);
+  let summary = $state(start.summary);
+  let saved = false;
+  $effect(() => () => {
+    const draft = { title, creators, year, genres, cover, summary };
+    if (saved || !draftChanged(blank, draft)) return;
+    const again = untrack(() => type);
+    ui.discarded(key, draft, () => ui.openAdd({ startWith: 'manual', searchType: again }));
+  });
   let error = $state('');
   let saving = $state(false);
 
@@ -37,6 +50,7 @@
       return;
     }
     saving = true;
+    saved = true;
     const yearNum = parseInt(year, 10);
     const coverUrl = cover.trim() || null;
     const entry = newEntry(type, {
@@ -54,7 +68,7 @@
     });
     await saveEntry(entry);
     shelf.changed();
-    ui.openEntry(entry.id);
+    ui.added(entry.id);
   }
 </script>
 
@@ -90,7 +104,7 @@
   {#if error}
     <div class="msg-error">{error}</div>
   {/if}
-  <div class="modal-actions add-form-actions">
+  <div class="modal-actions add-form-actions" data-sheet-foot>
     <button type="submit" class="btn btn-primary" disabled={saving}
       ><Icon name="plus" /> Add to catalog</button
     >

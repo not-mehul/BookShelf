@@ -16,11 +16,12 @@
   import EntryDetails from './EntryDetails.svelte';
   import QuoteDetails from './QuoteDetails.svelte';
 
-  let { id }: { id: string } = $props();
+  /** `edit`: open on the edit form (Undo bringing a discarded edit back). */
+  let { id, edit = false }: { id: string; edit?: boolean } = $props();
   // Shown at once from the shelf in memory, so the sheet rises with its
   // contents; the stored copy replaces it a moment later.
   let entry = $state.raw<CatalogEntry | null>(untrack(() => shelf.entries.find((e) => e.id === id) ?? null));
-  let editing = $state(false);
+  let editing = $state(untrack(() => edit));
   let matching = $state(false);
   const settleFocus = useModalFocus();
 

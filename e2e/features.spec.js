@@ -11,6 +11,8 @@ const card = (page, title) =>
 async function importFixture(page) {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText('Imported 7 entries')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
@@ -55,6 +57,8 @@ test.describe('on the shelf', () => {
     await expect(dialog.getByRole('button', { name: 'Read again' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(card(page, 'The Hobbit').locator('.entry-status-chip')).toHaveText('Finished');
+
+    await page.getByRole('button', { name: 'More library actions' }).click();
 
     await page.getByRole('button', { name: 'Stats', exact: true }).click();
     await expect(dialog.locator('.stats-grid').first()).toContainText('290');
@@ -109,7 +113,10 @@ test.describe('on the shelf', () => {
   });
 
   test('queue: reorder persists, and pick-for-me respects filters', async ({ page }) => {
-    const openQueue = () => page.getByRole('button', { name: 'Queue', exact: true }).click();
+    const openQueue = async () => {
+      await page.getByRole('button', { name: 'More library actions' }).click();
+      await page.getByRole('button', { name: 'Queue', exact: true }).click();
+    };
     const order = () => page.locator('dialog[open] .queue-title').allTextContents();
     await openQueue();
     await expect.poll(order).toEqual(['The Hobbit', 'The Dispossessed', 'Arrival']);
@@ -132,7 +139,7 @@ test.describe('on the shelf', () => {
 
   test('bulk select: tag several entries, then delete them', async ({ page }) => {
     await page.getByRole('button', { name: 'More library actions' }).click();
-    await page.getByRole('menuitem', { name: 'Select entries' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Select entries' }).click();
     await card(page, 'Arrival').click();
     await card(page, 'The Hobbit').click();
     await expect(card(page, 'Arrival')).toHaveAttribute('aria-checked', 'true');
@@ -175,7 +182,7 @@ test.describe('on the shelf', () => {
   test('share cards render in every format and theme', async ({ page }) => {
     await card(page, 'The Left Hand of Darkness').click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Actions for this entry' }).click();
-    await page.getByRole('menuitem', { name: 'Share' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Share' }).click();
     const preview = page.locator('.share-card-preview');
     const size = () => preview.evaluate((img) => `${img.naturalWidth}x${img.naturalHeight}`);
     await expect.poll(size).toBe('1080x1350');
@@ -208,7 +215,7 @@ test.describe('in the Android shell', () => {
     await page.getByRole('tab', { name: 'Quotes' }).click();
     await page.locator('.quote-card').first().click();
     await page.locator('dialog[open]').getByRole('button', { name: 'Actions for this entry' }).click();
-    await page.getByRole('menuitem', { name: 'Share' }).click();
+    await page.locator('dialog[open]').getByRole('button', { name: 'Share' }).click();
     await expect(page.locator('.share-card-preview')).toHaveAttribute('src', /^blob:/);
     await expect(page.getByRole('button', { name: 'Save image' })).toHaveCount(0); // no downloads in the app
     await page.getByRole('button', { name: 'Share image' }).click();

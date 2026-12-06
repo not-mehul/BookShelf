@@ -2,25 +2,19 @@
   import { ui } from '../state/ui.svelte';
   import Icon from './Icon.svelte';
 
-  // Statistics, the queue and Settings: the same three in the page header and
-  // in the bar that floats in on the way back up.
-  const ACTIONS = [
-    { kind: 'stats', label: 'Stats', icon: 'chart' },
-    { kind: 'queue', label: 'Queue', icon: 'queue' },
-    { kind: 'settings', label: 'Settings', icon: 'settings' }
-  ] as const;
+  // The header's one action, Settings (style.md §8.8): the same in the page
+  // header and in the bar that floats in on the way back up. Stats and the
+  // queue are in the library's More menu.
 </script>
 
 <div class="header-controls">
-  {#each ACTIONS as a (a.kind)}
-    <button
-      type="button"
-      class="btn-icon"
-      aria-label={a.label}
-      title={a.label}
-      onclick={() => ui.open({ kind: a.kind })}
-    >
-      <Icon name={a.icon} />
-    </button>
-  {/each}
+  <button
+    type="button"
+    class="btn-icon"
+    aria-label="Settings"
+    title="Settings"
+    onclick={() => ui.openSettings()}
+  >
+    <Icon name="settings" />
+  </button>
 </div>

@@ -34,7 +34,9 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+  /* Clip, not hidden: hidden on both would make the body a scroll box of its
+     own, and the pinned tabs would stick to it (it never scrolls), not the page. */
+  overflow-x: clip;
 }
 
 button {
@@ -85,15 +87,6 @@ img {
 
 /* ─── Type utilities ──────────────────────────────────────────── */
 
-/* All-caps mono — eyebrow, section markers */
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.25em;
-  text-transform: uppercase;
-  color: var(--text-dim);
-}
-
 /* All-caps mono — field labels (smaller, tighter) */
 .label-field {
   font-family: var(--font-mono);
@@ -117,7 +110,7 @@ img {
 .site-header .header-controls {
   margin-top: var(--space-1);
 }
-/* The name keeps to one line beside Stats, Queue and Settings. */
+/* The name keeps to one line beside Settings. */
 .site-header .t-page-title {
   white-space: nowrap;
 }
@@ -132,26 +125,6 @@ img {
   gap: var(--space-1);
   align-items: center;
   flex-shrink: 0;
-}
-
-/* ─── Segmented scroll wrapper ────────────────────────────────── */
-
-.seg-scroll {
-  overflow-x: auto;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-.seg-full .segmented {
-  display: flex;
-  flex-wrap: nowrap;
-}
-.seg-full .segmented button {
-  flex: 1 1 0;
-  min-width: 0;
-  padding-inline: 0.5rem;
-}
-.seg-scroll::-webkit-scrollbar {
-  display: none;
 }
 
 /* ─── Inputs ──────────────────────────────────────────────────── */
@@ -200,26 +173,6 @@ img {
   margin-bottom: 1.5rem;
 }
 
-/* Row 1 — type filter, horizontally centered */
-.lib-types-row {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
-}
-.lib-types-row .seg-scroll {
-  max-width: 100%;
-}
-/* Compact buttons so the 5-option filter fits with room to centre on phones */
-.lib-types-row .segmented {
-  display: flex;
-}
-.lib-types-row .segmented button {
-  flex: 1;
-  padding: 0.45rem 0.7rem;
-  letter-spacing: 0.14em;
-}
-
 .lib-count {
   font-family: var(--font-mono);
   font-size: 0.625rem;
@@ -229,27 +182,12 @@ img {
   text-align: center;
 }
 
-/* The floating bar (FloatingBar.svelte): the library tabs, sliding down from
-   the top edge when the reader scrolls back up. */
-.floating-bar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  z-index: 20;
-  padding: calc(var(--space-2) + var(--inset-top)) calc(1rem + var(--inset-right)) 0
-    calc(1rem + var(--inset-left));
-  background: var(--sheet-bg);
-  box-shadow: 0 8px 24px rgba(var(--shadow-rgb), calc(0.4 * var(--shadow-strength)));
-  transform: translateY(calc(-100% - 24px));
-  transition: transform var(--spring-spatial-default-dur) var(--spring-spatial-default);
-}
-.floating-bar.is-shown {
-  transform: none;
-}
-.floating-bar-inner {
-  max-width: 880px;
-  margin: 0 auto;
+/* The library tabs, pinned under the status bar as the shelf scrolls, on a
+   frosted strip once they stick (.tab-bar-sticky, style.md §8.5). */
+.lib-tabs {
+  /* Room on the strip once stuck, without moving the tabs while at rest. */
+  padding-block: var(--space-2);
+  margin-top: calc(-1 * var(--space-2));
 }
 
 /* Row 2 — tools */
@@ -260,10 +198,12 @@ img {
   flex-wrap: nowrap;
 }
 
-.filter-input {
+/* The filter, its search icon first (style.md §8.6), takes the rest of the row. */
+.filter-field {
   flex: 1;
-  min-width: 0;
-  padding: 0.55rem 0.875rem;
+}
+.filter-input {
+  padding-block: 0.55rem;
   font-size: 0.8125rem;
 }
 
@@ -275,12 +215,10 @@ img {
 
 /* The chosen tab opens to its word on one soft ease-out, and the word fades
    and slides in a beat after it starts to open, rather than snapping. */
-.lib-types-row .icon-tab-inner,
-.floating-bar .icon-tab-inner {
+.lib-tabs .icon-tab-inner {
   transition: grid-template-columns 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.lib-types-row .icon-tab-word,
-.floating-bar .icon-tab-word {
+.lib-tabs .icon-tab-word {
   /* Wiped open, not cut short: no ellipsis while the room grows. */
   text-overflow: clip;
   transform: translateX(-6px);
@@ -288,16 +226,14 @@ img {
     opacity 180ms ease-out,
     transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-.lib-types-row [role='tab'][aria-selected='true'] .icon-tab-word,
-.floating-bar [role='tab'][aria-selected='true'] .icon-tab-word {
+.lib-tabs [role='tab'][aria-selected='true'] .icon-tab-word {
   transform: none;
   transition:
     opacity 320ms ease-out 80ms,
     transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @media (prefers-reduced-motion: reduce) {
-  .lib-types-row .icon-tab-word,
-  .floating-bar .icon-tab-word {
+  .lib-tabs .icon-tab-word {
     transform: none;
   }
 }
@@ -1382,35 +1318,6 @@ label.add-result-row {
   margin-top: 0.25rem;
 }
 
-/* ─── Settings modal body ─────────────────────────────────────── */
-
-.settings-modal-body {
-  padding: 1.25rem 2rem 2rem;
-}
-
-/* Theme picker row inside settings */
-/* A setting with choices: its name and hint, the choices across the row below. */
-.theme-setting-row {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.theme-setting-row + .theme-setting-row {
-  margin-top: var(--space-5);
-}
-.theme-setting-label {
-  font-family: var(--font-serif);
-  font-size: 1rem;
-  color: var(--text-heading);
-}
-.theme-setting-sub {
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-size: 0.8125rem;
-  color: var(--text-dim);
-  margin-top: 0.15rem;
-}
-
 @media (max-width: 639px) {
   .add-head {
     padding: 0 1.25rem 0;
@@ -1436,9 +1343,6 @@ label.add-result-row {
   }
   .add-form {
     padding: 1.25rem 1.25rem 0.5rem;
-  }
-  .settings-modal-body {
-    padding: 1.25rem 1.25rem 1.75rem;
   }
 }
 
@@ -1532,49 +1436,15 @@ label.add-result-row {
 
 /* ─── Settings: backup/notice ─────────────────────────────────── */
 
-/* Settings rows (style.md §8.17): what it is and a hint, the action on the right. */
-.settings-rows {
-  border-top: 1px solid var(--border-faint);
-}
-.field-hint + .settings-rows {
-  margin-top: var(--space-4);
-}
-.settings-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: 56px;
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--border-faint);
-}
-.settings-row-text {
-  flex: 1;
-  min-width: 0;
-}
-.settings-row-label {
-  font-size: 0.9375rem;
-  color: var(--text-heading);
-}
-.settings-row-text .field-hint {
-  margin: var(--space-1) 0 0;
-}
-.settings-row .btn {
+/* Settings rows are the package's (style.md §8.17); a row's button keeps its words. */
+.settings-row > .btn {
   flex: none;
   min-width: 6.5rem;
 }
-.settings-rows + .field,
-.settings-rows + * {
-  margin-top: var(--space-4);
-}
-/* A name, then its control across the whole row. */
-.settings-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin-top: var(--space-4);
-}
-.settings-stack .field-hint {
-  margin: 0;
+/* The Settings screen sits in the page as the library does. */
+.settings-screen {
+  position: relative;
+  z-index: 1;
 }
 /* Buttons that end a section share the row evenly. */
 .settings-actions {
@@ -2080,14 +1950,6 @@ label.add-result-row {
 
 /* ─── Queue ───────────────────────────────────────────────────── */
 
-.visually-hidden {
-  position: absolute !important;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
 .queue-body {
   display: flex;
   flex-direction: column;
@@ -2480,28 +2342,6 @@ img.cover-img.is-loaded {
 
 /* ─── Date picker (§8.6) ──────────────────────────────────────── */
 
-.picker-field {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.picker-field > svg {
-  flex-shrink: 0;
-  color: var(--text-dim);
-}
-.picker-value {
-  flex: 1;
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.picker-placeholder {
-  flex: 1;
-  font-family: var(--font-serif);
-  font-style: italic;
-  color: var(--text-faint);
-}
 .modal-dialog .picker-card {
   display: flex;
   flex-direction: column;
@@ -2620,7 +2460,7 @@ img.cover-img.is-loaded {
   outline: none;
 }
 
-/* ─── Sheets (§8.11): every dialog rises from the bottom on phones ─── */
+/* ─── Sheets (§8.11): forms and long lists rise from the bottom on phones ─── */
 
 @media (max-width: 899px) {
   .modal-dialog.is-sheet {
@@ -2637,6 +2477,11 @@ img.cover-img.is-loaded {
     background: var(--sheet-bg);
     box-shadow: none;
     animation: sheet-rise var(--sheet-rise-dur) var(--sheet-rise);
+    /* Short of closing, a dragged sheet settles back rather than jumping. */
+    transition: transform var(--dur-settle) var(--ease-settle);
+  }
+  .modal-dialog.is-sheet .modal-card.dragging {
+    transition: none;
   }
   /* An entry or the add flow takes the whole height, so it never jumps as it changes. */
   .modal-dialog.is-full .modal-card {

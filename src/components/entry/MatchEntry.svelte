@@ -119,7 +119,7 @@
         <p class="field-hint">Links it to the catalog; everything else is already filled in.</p>
       {/if}
       <p class="field-hint">Your title, status, rating, dates, notes and tags stay as they are.</p>
-      <div class="modal-actions">
+      <div class="modal-actions" data-sheet-foot>
         <button type="button" class="btn btn-muted" disabled={applying} onclick={() => (chosen = null)}
           >Back to results</button
         >

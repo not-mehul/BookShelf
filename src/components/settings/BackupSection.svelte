@@ -92,33 +92,35 @@
 </script>
 
 <div class="sync-section">
-  <h3 class="settings-section-heading" id="set-backup">Backup</h3>
-  <p class="field-hint">
-    A copy of your shelf in a folder that Google Drive, Nextcloud or Syncthing keeps. Every device that backs
-    up to the same folder stays in step. It’s a plain file: anyone who can open that folder can read it.
-  </p>
-  <div class="settings-rows">
+  <h2 class="t-section-label" id="set-backup">Backup</h2>
+  <div class="panel settings-group" role="group" aria-labelledby="set-backup">
     <div class="settings-row">
       <div class="settings-row-text">
-        <div class="settings-row-label">Folder</div>
-        <div class="field-hint">
+        <span class="settings-row-title">Folder</span>
+        <span class="settings-row-hint">
           {status === undefined ? '…' : status ? status.folderName : 'Not chosen yet'}
-        </div>
+        </span>
       </div>
       <button type="button" class="btn btn-muted btn-sm" disabled={busy} onclick={choose}>
         {status ? 'Change' : 'Choose'}
       </button>
     </div>
+    <div class="settings-row">
+      <div class="settings-row-text">
+        <span class="settings-row-title" id="backupEveryLabel">Back up automatically</span>
+        <span class="settings-row-hint">
+          {every === 'off'
+            ? 'Only when you tap Back up now.'
+            : 'When the app opens or comes back, if the last backup is older than that.'}
+        </span>
+      </div>
+      <Segmented options={EVERY} value={every} label="Back up automatically" onchange={schedule} full />
+    </div>
   </div>
-  <div class="settings-stack">
-    <div class="settings-row-label" id="backupEveryLabel">Back up automatically</div>
-    <Segmented options={EVERY} value={every} label="Back up automatically" onchange={schedule} full />
-    <p class="field-hint">
-      {every === 'off'
-        ? 'Only when you tap Back up now.'
-        : 'When the app opens or comes back, if the last backup is older than that.'}
-    </p>
-  </div>
+  <p class="field-hint">
+    A copy of your shelf in a folder that Google Drive, Nextcloud or Syncthing keeps. Every device that backs
+    up to the same folder stays in step. It’s a plain file: anyone who can open that folder can read it.
+  </p>
   {#if status}
     <div class="settings-actions">
       <button type="button" class="btn btn-muted" onclick={stop}>Stop backing up</button>
