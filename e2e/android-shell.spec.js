@@ -48,12 +48,23 @@ test('Android Back closes a modal and then returns Back to the system', async ({
   expect(await lastOf(page, 'backHandler')).toMatchObject({ enabled: false });
 });
 
+test('Android Back leaves Settings for the library, then returns Back to the system', async ({ page }) => {
+  await boot(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await expect(page.locator('#settingsScreen')).toBeVisible();
+  await expect.poll(async () => (await lastOf(page, 'backHandler'))?.enabled).toBe(true);
+  await page.evaluate(() => window.__nativeBack());
+  await expect(page.locator('#settingsScreen')).toHaveCount(0);
+  await expect(page.locator('.site-header')).toBeVisible();
+  await expect.poll(async () => (await lastOf(page, 'backHandler'))?.enabled).toBe(false);
+});
+
 test('Android Back closes an open menu first, then gives Back back', async ({ page }) => {
   await boot(page);
   const sort = page.getByRole('combobox', { name: 'Sort by' });
   await sort.click();
   await expect(page.getByRole('listbox')).toBeVisible();
-  expect(await lastOf(page, 'backHandler')).toMatchObject({ enabled: true });
+  await expect.poll(async () => (await lastOf(page, 'backHandler'))?.enabled).toBe(true);
   await page.evaluate(() => window.__nativeBack());
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await expect(sort).toHaveAttribute('aria-expanded', 'false');
@@ -69,13 +80,13 @@ test('Android Back closes an open menu first, then gives Back back', async ({ pa
 test('secrets typed in Settings go to the Keystore, not localStorage', async ({ page }) => {
   await boot(page);
   await page.getByRole('button', { name: 'Settings' }).click();
-  await page.locator('dialog[open] summary', { hasText: 'Films and TV' }).click();
+  await page.locator('#settingsScreen summary', { hasText: 'Films and TV' }).click();
   await page.getByLabel('API key or read access token').fill('tmdb-secret');
   await expect.poll(() => page.evaluate(() => window.__keystore.tmdb_api_key)).toBe('tmdb-secret');
   expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('tmdb-secret');
 
   await page.getByRole('radio', { name: 'Dawn' }).click();
-  expect(await lastOf(page, 'theme')).toEqual({ type: 'theme', mode: 'light' });
+  await expect.poll(() => lastOf(page, 'theme')).toEqual({ type: 'theme', mode: 'light' });
   await expect(page.getByRole('radio', { name: 'Dawn' })).toHaveAttribute('aria-checked', 'true');
 });
 

@@ -251,7 +251,7 @@
             href="#settings"
             onclick={(ev) => {
               ev.preventDefault();
-              ui.open({ kind: 'settings' });
+              ui.openSettings();
             }}>Settings</a
           >
           to search movies and TV, or enter the details by hand below.

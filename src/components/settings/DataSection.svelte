@@ -92,15 +92,15 @@
 {#snippet row(label: string, hint: string, action: string, run: () => void)}
   <div class="settings-row">
     <div class="settings-row-text">
-      <div class="settings-row-label">{label}</div>
-      <div class="field-hint">{hint}</div>
+      <span class="settings-row-title">{label}</span>
+      <span class="settings-row-hint">{hint}</span>
     </div>
     <button type="button" class="btn btn-muted btn-sm" disabled={busy !== null} onclick={run}>{action}</button
     >
   </div>
 {/snippet}
 
-<h3 class="settings-section-heading" id="set-data">Your data</h3>
+<h2 class="t-section-label" id="set-data">Your data</h2>
 <input
   bind:this={jsonInput}
   type="file"
@@ -117,7 +117,7 @@
   onchange={(ev) => importCatalog(ev.currentTarget)}
 />
 <!-- Settings rows (style.md §8.17): what it is and a hint, the action on the right. -->
-<div class="settings-rows">
+<div class="panel settings-group" role="group" aria-labelledby="set-data">
   {@render row(
     'Restore a backup',
     'A BookShelf backup file. Restoring the same file again never duplicates entries.',
@@ -140,12 +140,12 @@
   )}
   <div class="settings-row">
     <div class="settings-row-text">
-      <div class="settings-row-label">Duplicate check</div>
-      <div class="field-hint">
+      <span class="settings-row-title">Duplicate check</span>
+      <span class="settings-row-hint">
         {pairs.length
           ? `${plural(pairs.length, 'pair looks', 'pairs look')} like the same thing twice.`
           : 'No copies of the same thing found.'}
-      </div>
+      </span>
     </div>
     <button
       type="button"

@@ -29,7 +29,6 @@ export interface AddOptions {
 export type Modal =
   | { kind: 'entry'; id: string }
   | { kind: 'add'; options: AddOptions }
-  | { kind: 'settings' }
   | { kind: 'refresh' }
   | { kind: 'stats' }
   | { kind: 'queue' }
@@ -80,6 +79,21 @@ class UiState {
 
   close(): void {
     this.modal = null;
+  }
+
+  // ── Settings: a screen of its own (style.md §8.17) ─────────────
+
+  settingsOpen = $state(false);
+
+  /** Opens Settings over the library, closing any dialog. */
+  openSettings(): void {
+    this.modal = null;
+    this.settingsOpen = true;
+  }
+
+  /** Back to the library, as it was left. */
+  closeSettings(): void {
+    this.settingsOpen = false;
   }
 
   // ── Toast ─────────────────────────────────────────────────────

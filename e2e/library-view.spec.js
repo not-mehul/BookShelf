@@ -40,7 +40,9 @@ test('no shelf tabs or Markdown export; a big tab draws its first entries, then 
 
   await expect(page.getByRole('group', { name: 'Shelf' })).toHaveCount(0);
   await page.getByRole('button', { name: 'More library actions' }).click();
-  await expect(page.getByRole('menuitem')).toHaveText(['Show as a list', 'Select entries']);
+  // The More menu: Stats and Queue as tiles, then the view's rows.
+  await expect(page.locator('.menu-tile')).toHaveText(['Stats', 'Queue']);
+  await expect(page.locator('.menu-row')).toHaveText(['Show as a list', 'Select entries']);
   await page.keyboard.press('Escape');
 
   await page.locator('.lib-types-row').getByRole('tab', { name: 'Movies' }).click();

@@ -81,7 +81,7 @@ for (const theme of ['dark', 'light']) {
       await shot(page, `${name}-library`);
       await page.getByRole('button', { name: 'More library actions' }).click();
       await shot(page, `${name}-library-menu`);
-      await page.getByRole('menuitem', { name: 'Show as a list' }).click();
+      await page.locator('dialog[open]').getByRole('button', { name: 'Show as a list' }).click();
       await shot(page, `${name}-library-list`);
     });
 
@@ -110,9 +110,11 @@ for (const theme of ['dark', 'light']) {
       await page.getByRole('button', { name: 'Settings' }).first().click();
       await shot(page, `${name}-settings`);
       await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'More library actions' }).click();
       await page.getByRole('button', { name: 'Stats', exact: true }).click();
       await shot(page, `${name}-stats`);
       await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'More library actions' }).click();
       await page.getByRole('button', { name: 'Queue', exact: true }).click();
       await shot(page, `${name}-queue`);
     });

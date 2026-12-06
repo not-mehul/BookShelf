@@ -4,12 +4,7 @@ const wrap = (inner: string, size = 16, stroke = 2): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${stroke}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
 
 export const icons = {
-  more: () =>
-    wrap(
-      '<circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/>',
-      16,
-      2.5
-    ),
+  menu: () => wrap('<path d="M4 6h16M4 12h16M4 18h16"/>'),
   grid: () =>
     wrap(
       '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'
@@ -57,7 +52,6 @@ export const icons = {
   calendar: () => wrap('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>'),
   chevronLeft: () => wrap('<path d="m15 18-6-6 6-6"/>'),
   chevronRight: () => wrap('<path d="m9 18 6-6-6-6"/>'),
-  arrowLeft: () => wrap('<path d="M19 12H5M12 19l-7-7 7-7"/>'),
   check: () => wrap('<path d="M20 6 9 17l-5-5"/>'),
   // Every season watched at once (Lucide check-check).
   checkAll: () => wrap('<path d="M18 6 7 17l-5-5"/><path d="m22 10-7.5 7.5L13 16"/>'),

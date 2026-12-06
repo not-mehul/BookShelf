@@ -75,11 +75,13 @@
      * jump as their content changes. From 900px up, a centred modal.
      */
     size?: 'auto' | 'full';
+    /** On a phone, rise from the bottom (forms, long lists); else a centred modal (style.md §8.10). */
+    sheet?: boolean;
     onclose: () => void;
     children: Snippet;
   }
 
-  let { contentKey, size = 'auto', onclose, children }: Props = $props();
+  let { contentKey, size = 'auto', sheet = true, onclose, children }: Props = $props();
   let dialog: HTMLDialogElement;
   let card: HTMLDivElement;
   let closeBtn: HTMLButtonElement;
@@ -153,12 +155,12 @@
     };
   }
   function leaveCard(_node: Element) {
-    const sheet = matchMedia('(max-width: 899px)').matches;
+    const rising = sheet && matchMedia('(max-width: 899px)').matches;
     return {
       duration: calm() ? 0 : CLOSE_MS,
       easing: cubicIn,
       css: (t: number, u: number) =>
-        sheet
+        rising
           ? `transform: translateY(${(u * 100).toFixed(2)}%)`
           : `opacity: ${t}; transform: translateY(${(u * 12).toFixed(2)}px) scale(${1 - u * 0.02})`
     };
@@ -174,7 +176,8 @@
 
 <dialog
   bind:this={dialog}
-  class="modal-dialog is-sheet"
+  class="modal-dialog"
+  class:is-sheet={sheet}
   class:is-full={size === 'full'}
   aria-labelledby="modal-title"
   out:leaveBackdrop
@@ -192,7 +195,7 @@
       <div class="sheet-handle" aria-hidden="true"></div>
       {#if bar.back}
         <button type="button" class="btn-icon modal-back" aria-label="Back" onclick={bar.back}>
-          <Icon name="arrowLeft" />
+          <Icon name="chevronLeft" />
         </button>
       {/if}
       <div class="sheet-bar-title" aria-hidden="true">{bar.titleShown ? bar.title : ''}</div>

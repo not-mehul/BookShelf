@@ -63,6 +63,7 @@ test('the shelf, an entry, statistics and settings pass axe', async ({ page }) =
   await card(page, 'The Hobbit').click();
   await axe(page);
   await close(page);
+  await page.getByRole('button', { name: 'More library actions' }).click();
   await page.getByRole('button', { name: 'Stats', exact: true }).click();
   await axe(page);
 });
@@ -75,6 +76,7 @@ test('everything fits with text at 200%', async ({ page }) => {
   await card(page, 'The Hobbit').click();
   await fits(page);
   await close(page);
+  await page.getByRole('button', { name: 'More library actions' }).click();
   await page.getByRole('button', { name: 'Stats', exact: true }).click();
   await fits(page);
 });
@@ -90,7 +92,7 @@ test('Did not finish is a status of its own', async ({ page }) => {
 });
 
 test('ratings out of 10 take half points', async ({ page }) => {
-  await page.locator('dialog[open]').getByRole('radio', { name: 'Out of 10' }).click();
+  await page.locator('#settingsScreen').getByRole('radio', { name: 'Out of 10' }).click();
   await close(page);
   await expect(card(page, "Rocannon's World").locator('.stars-number')).toHaveText('6/10');
   await card(page, "Rocannon's World").click();

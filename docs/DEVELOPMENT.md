@@ -70,23 +70,26 @@ shell.
 src/
   main.ts            Boot: theme, shelf, mount, share/widget events, scheduled backup (outside the app: a notice)
   components/        Svelte 5 UI (runes)
-    App.svelte       Header (Stats, Queue, Settings), library, add button, the one dialog
-    Library.svelte   Grid or list: type tabs, filter, sort, tag chips, the overflow menu, selection mode;
+    App.svelte       Header (the day, the name, Settings), library, add button, the Settings screen,
+                     the one dialog
+    Library.svelte   Grid or list: type tabs, filter, sort, tag chips, the More menu (Stats, Queue,
+                     list or grid, selecting), selection mode;
                      a tab draws its first entries at once and the rest a batch a frame
     HomeStrip.svelte Up next for TV seasons and the day's quote, one card each, above the shelf
-    EntryCard.svelte, Stars.svelte, PlaceholderCover.svelte, OverflowMenu.svelte, RatingControl.svelte, …
-    Modal.svelte     The native <dialog> every view opens in: a bottom sheet below 900px with a sticky
+    EntryCard.svelte, Stars.svelte, PlaceholderCover.svelte, MoreMenu.svelte, RatingControl.svelte, …
+    Modal.svelte     The native <dialog> every view opens in: forms and lists a bottom sheet below 900px
+                     (a share preview a centred modal), with a sticky
                      title bar (handle, back, title once scrolled, actions, close); focus, Escape, Android Back;
                      rises on open and slides back down on close
     entry/           Entry detail, edit form, series, quotes, tags, episodes, alerts
     add/             Add flow: medium → search / manual / quote
-    settings/        Preferences: appearance (theme, rating scale), backup, your data (restore, import,
+    settings/        The Settings screen: appearance (theme, rating scale), backup, your data (restore, import,
                      Library refresh, duplicate check), search keys (checked as they are entered)
     stats/           Statistics parts: the month chart, bar lists
     Queue.svelte, BulkEdit.svelte, Stats.svelte, ShareCard.svelte
   state/
     shelf.svelte.ts  Every entry, reloaded after each change; pushes widget + alerts
-    ui.svelte.ts     Which dialog is open
+    ui.svelte.ts     Which dialog is open, and whether Settings is
   api/
     books.ts         Google Books client
     key-check.ts     Trying a pasted API key against its service

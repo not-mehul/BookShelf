@@ -69,7 +69,7 @@
 
 <div class="floating-bar" class:is-shown={shown} inert={!shown} aria-hidden={!shown}>
   <div class="floating-bar-inner">
-    <!-- The page header, collapsed: the name (back to the top), Stats, Queue and Settings. -->
+    <!-- The page header, collapsed: the name (back to the top) and Settings. -->
     <div class="floating-bar-head">
       <button
         type="button"
@@ -80,7 +80,7 @@
             behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
           })}
       >
-        Book<em>Shelf</em><span class="visually-hidden">, back to the top</span>
+        <em>BookShelf</em><span class="visually-hidden">, back to the top</span>
       </button>
       <HeaderActions />
     </div>

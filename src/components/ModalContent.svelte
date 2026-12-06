@@ -5,7 +5,6 @@
   import EntryModal from './entry/EntryModal.svelte';
   import Queue from './Queue.svelte';
   import LibraryRefresh from './settings/LibraryRefresh.svelte';
-  import Settings from './settings/Settings.svelte';
   import ShareCard from './ShareCard.svelte';
   import Stats from './Stats.svelte';
 
@@ -16,8 +15,6 @@
   <EntryModal id={modal.id} />
 {:else if modal.kind === 'add'}
   <AddFlow options={modal.options} />
-{:else if modal.kind === 'settings'}
-  <Settings />
 {:else if modal.kind === 'refresh'}
   <LibraryRefresh />
 {:else if modal.kind === 'stats'}

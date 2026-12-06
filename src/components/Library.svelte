@@ -19,7 +19,7 @@
   import HomeStrip from './HomeStrip.svelte';
   import LibraryEmpty from './LibraryEmpty.svelte';
   import { foldText } from '../util/fold';
-  import OverflowMenu from './OverflowMenu.svelte';
+  import MoreMenu from './MoreMenu.svelte';
   import { loadView, saveView } from '../util/view-prefs';
   import { compareTitles } from '../util/text';
   import { hasTag } from '../util/tags';
@@ -268,28 +268,38 @@
   </div>
 
   <div class="lib-tools-row">
-    <input
-      type="search"
-      class="input filter-input"
-      placeholder="Filter…"
-      aria-label="Filter library"
-      aria-keyshortcuts="/"
-      enterkeyhint="search"
-      bind:this={filterInput}
-      bind:value={query}
-      onkeydown={(ev) => {
-        if (ev.key === 'Escape' && query) {
-          ev.stopPropagation();
-          query = '';
-        }
-      }}
-    />
+    <label class="search-field filter-field">
+      <Icon name="search" />
+      <input
+        type="search"
+        class="input filter-input"
+        placeholder="Filter…"
+        aria-label="Filter library"
+        aria-keyshortcuts="/"
+        enterkeyhint="search"
+        bind:this={filterInput}
+        bind:value={query}
+        onkeydown={(ev) => {
+          if (ev.key === 'Escape' && query) {
+            ev.stopPropagation();
+            query = '';
+          }
+        }}
+      />
+    </label>
     <div class="select-wrap select-wrap-sm">
       <Select class="select-sm" label="Sort by" bind:value={sort} options={SORT_OPTS} />
     </div>
-    <OverflowMenu
+    <!-- Stats and the queue don't earn a header button (style.md §8.8): they are
+         tiles in the library's More menu, over its view rows. -->
+    <MoreMenu
       label="More library actions"
-      items={[
+      title="Library"
+      tiles={[
+        { label: 'Stats', icon: 'chart', onselect: () => ui.open({ kind: 'stats' }) },
+        { label: 'Queue', icon: 'queue', onselect: () => ui.open({ kind: 'queue' }) }
+      ]}
+      rows={[
         {
           label: layout === 'list' ? 'Show as a grid' : 'Show as a list',
           icon: layout === 'list' ? 'grid' : 'list',
