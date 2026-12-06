@@ -127,7 +127,7 @@
         {/if}
       {/if}
     </div>
-    <div class="modal-actions share-card-actions">
+    <div class="modal-actions share-card-actions" data-sheet-foot>
       <button type="button" class="btn btn-primary" disabled={!blob} onclick={share}>
         <Icon name="share" /> <span>Share image</span>
       </button>

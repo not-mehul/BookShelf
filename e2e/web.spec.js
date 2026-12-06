@@ -107,11 +107,16 @@ test('phone layout: filter and sort share a row; settings has backup and no brow
 test('an open sheet holds the page still behind it, and closing puts it back', async ({ page }) => {
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/visual-shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported \d+ entries/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
+  // Back on the shelf once the slide from Settings has finished (it takes taps until then).
+  await expect.poll(() => page.evaluate(() => !document.documentElement.dataset.vt)).toBe(true);
   const card = page.locator('.entry-card').nth(4);
-  await card.scrollIntoViewIfNeeded();
+  // Centred, clear of the pinned tabs, so the tap itself scrolls nothing.
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const before = await page.evaluate(() => window.scrollY);
   expect(before).toBeGreaterThan(100);
   await card.click();
@@ -124,8 +129,8 @@ test('an open sheet holds the page still behind it, and closing puts it back', a
   await expect(page.locator('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => window.scrollY)).toBe(before);
   expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe('static');
-  // The floating tab bar didn't take the pinning for scrolling.
-  await expect(page.locator('.floating-bar')).not.toHaveClass(/is-shown/);
+  // The tabs are still pinned at the top, as they were before it opened.
+  await expect(page.locator('.lib-tabs')).toHaveClass(/is-stuck/);
 });
 
 test('hides easter eggs, counts them once, and lists the count in Settings', async ({ page }) => {

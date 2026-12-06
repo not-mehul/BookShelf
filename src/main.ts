@@ -7,13 +7,15 @@
 // its own for work on it (search, sync, sharing and backups need the shell).
 
 import { mount } from 'svelte';
-import { dismissOverlay } from 'dusk-dawn';
+import { dismissOverlay, setFeel, startFeel, startIconMotion } from 'dusk-dawn';
 import App from './components/App.svelte';
 import { refreshFollowedGuides } from './api/episode-sync';
 import { applyWidgetWatched } from './platform/widget';
 import { getSetting, SECRET_KEYS } from './util/settings';
 import { claimBackForMenus, installNativeBridge, onNativeEvent } from './platform/native';
+import { selectTick, successTick, tick } from './platform/haptics';
 import { initTheme } from './platform/theme.svelte';
+import { haptics } from './state/haptics.svelte';
 import { shelf } from './state/shelf.svelte';
 import { ui } from './state/ui.svelte';
 import { messageOf } from './util/errors';
@@ -42,6 +44,12 @@ async function boot(): Promise<void> {
   // The home-screen widget follows the theme, so it re-skins on a change.
   await initTheme(() => void shelf.refresh());
   await shelf.refresh();
+
+  // Haptics (style.md §11.4): a tick on choices, a buzz on milestones, both
+  // off with the switch in Settings. Icons move when pressed (§11.5).
+  setFeel({ driver: { select: selectTick, tick, success: successTick }, enabled: () => haptics.on });
+  startFeel(document);
+  startIconMotion(document);
 
   const target = document.getElementById('app')!;
   target.replaceChildren();

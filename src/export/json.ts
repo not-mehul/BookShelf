@@ -3,7 +3,8 @@
 // entries are keyed by `id`, so restoring the same file again replaces rather
 // than duplicates.
 
-import { saveEntry, getEntry, db } from '../db/database';
+import { saveEntry, getEntry, db, listEntries } from '../db/database';
+import { deleteEntries } from '../util/bulk';
 import type { CatalogEntry, EntryStatus, EntryType } from '../types';
 
 /** A CatalogEntry as written to JSON: the cover blob becomes a data URL. */
@@ -70,6 +71,55 @@ export function normalizeRecord(raw: unknown): SerializedEntry | null {
 }
 
 /** Restore a backup file: entries with the same id are replaced. */
+/** A backup file read, before anything changes: its entries, and what couldn't be read. */
+export interface Backup {
+  records: SerializedEntry[];
+  skippedInvalid: number;
+  /** When it was written, if the file says. */
+  savedAt: string | null;
+}
+
+/** Reads a backup file's text, or throws a message the screen can show. */
+export function readBackup(text: string): Backup {
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new Error('Not a valid JSON backup file.');
+  }
+  const entries = Array.isArray(parsed) ? parsed : parsed?.entries;
+  if (!Array.isArray(entries)) throw new Error('Backup file has no entries array.');
+  const records = entries.map(normalizeRecord).filter((r): r is SerializedEntry => r !== null);
+  const savedAt = Array.isArray(parsed) ? null : iso(parsed?.exportedAt ?? parsed?.savedAt);
+  return { records, skippedInvalid: entries.length - records.length, savedAt };
+}
+
+/**
+ * Restores a backup read with readBackup (style.md §8.27). Merge adds what the
+ * backup has and takes its copy of anything both have, keeping what only this
+ * phone has. Replace leaves only the backup's entries: the rest are deleted
+ * (kept as deletions for sync), and the backup's copies are stamped now, so
+ * sync takes them over the ones they replaced.
+ */
+export async function restoreBackup(backup: Backup, mode: 'merge' | 'replace') {
+  const keep = new Set(backup.records.map((r) => r.id));
+  const removed =
+    mode === 'replace'
+      ? await deleteEntries((await listEntries()).filter((e) => !keep.has(e.id)).map((e) => e.id))
+      : [];
+  let added = 0;
+  for (const record of backup.records) {
+    const existing = await getEntry(record.id);
+    if (!existing) added++;
+    // Keep the backup's own timestamps on a merge, so it never looks "newer"
+    // than edits made since. A deleted entry restored is the newest thing to
+    // happen to it, so it is stamped now, or the deletion would take it again.
+    const deleted = !existing && Boolean(await db.tombstones.get(record.id));
+    await saveEntry(await deserializeEntry(record), { touch: deleted || mode === 'replace' });
+  }
+  return { added, already: backup.records.length - added, removed: removed.length };
+}
+
 export async function importJson(text: string) {
   let parsed;
   try {

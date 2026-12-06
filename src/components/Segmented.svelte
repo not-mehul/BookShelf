@@ -8,7 +8,8 @@
     options: { value: V; label: string }[];
     value: V;
     label: string;
-    onchange?: (value: V) => void;
+    /** The new value, and the option chosen (a theme change spreads from it). */
+    onchange?: (value: V, from: HTMLElement) => void;
     /** Stretch across the row, the options sharing it evenly. */
     full?: boolean;
   }
@@ -22,10 +23,10 @@
       type="button"
       role="radio"
       aria-checked={opt.value === value}
-      onclick={() => {
+      onclick={(ev) => {
         if (opt.value === value) return;
         value = opt.value;
-        onchange?.(opt.value);
+        onchange?.(opt.value, ev.currentTarget);
       }}>{opt.label}</button
     >
   {/each}

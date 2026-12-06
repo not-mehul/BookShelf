@@ -29,6 +29,8 @@ async function openSeverance(page, file) {
   await page
     .locator('input[type=file][accept*="json"]')
     .setInputFiles({ name: 'shelf.json', mimeType: 'application/json', buffer: file });
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText('Imported 7 entries')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.locator('.entry-card', { hasText: 'Severance' }).click();

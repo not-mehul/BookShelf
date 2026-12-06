@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { draftChanged } from 'dusk-dawn';
   import { untrack } from 'svelte';
   import { saveEntry } from '../../db/database';
   import { shelf } from '../../state/shelf.svelte';
@@ -31,11 +32,28 @@
       (prefill?.source ? findEntryByTitle(candidates, prefill.source) : null)
     );
   });
-  let text = $state(untrack(() => prefill?.quoteText || ''));
-  let author = $state(untrack(() => prefill?.author || initial?.creators?.[0] || ''));
-  let source = $state(untrack(() => prefill?.source || initial?.title || ''));
-  let location = $state(untrack(() => extra?.location || ''));
-  let linked = $state<string | null>(initial?.id ?? null);
+  // Closed half-filled, the draft goes with Undo, which brings it back here (style.md §8.12).
+  const KEY = 'quote';
+  const fresh = untrack(() => ({
+    text: prefill?.quoteText || '',
+    author: prefill?.author || initial?.creators?.[0] || '',
+    source: prefill?.source || initial?.title || '',
+    location: extra?.location || '',
+    linked: initial?.id ?? null
+  }));
+  const start = ui.takeDraft<typeof fresh>(KEY) ?? fresh;
+  let text = $state(start.text);
+  let author = $state(start.author);
+  let source = $state(start.source);
+  let location = $state(start.location);
+  let linked = $state<string | null>(start.linked);
+  let saved = false;
+  $effect(() => () => {
+    const draft = { text, author, source, location, linked };
+    if (saved || !draftChanged(fresh, draft)) return;
+    const again = untrack(() => ({ prefill, linkedEntryId, quote: extra }));
+    ui.discarded(KEY, draft, () => ui.openAdd({ startWith: 'quote', ...again }));
+  });
   let saving = $state(false);
 
   async function submit(ev: SubmitEvent) {
@@ -46,6 +64,7 @@
       return;
     }
     saving = true;
+    saved = true;
     const entry = newEntry('quote', {
       title: quoteText.slice(0, 100),
       quoteText,
@@ -57,7 +76,7 @@
     });
     await saveEntry(entry);
     shelf.changed();
-    ui.openEntry(entry.id);
+    ui.added(entry.id);
   }
 </script>
 
@@ -84,7 +103,7 @@
     />
   </div>
   <Field label="Where in it" id="q-location" placeholder="e.g. p. 112 or 1:04:20" bind:value={location} />
-  <div class="modal-actions add-form-actions">
+  <div class="modal-actions add-form-actions" data-sheet-foot>
     <button type="submit" class="btn btn-primary" disabled={saving}><Icon name="plus" /> Add quote</button>
   </div>
 </form>

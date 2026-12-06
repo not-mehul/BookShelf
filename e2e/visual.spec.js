@@ -51,6 +51,8 @@ async function open(page, theme) {
   await page.goto('/index.html');
   await page.getByRole('button', { name: 'Settings' }).first().click();
   await page.locator('input[type=file][accept*="json"]').setInputFiles('e2e/fixtures/visual-shelf.json');
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported \d+ entries/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog[open]')).toHaveCount(0);

@@ -12,7 +12,7 @@
 </script>
 
 {#if modal.kind === 'entry'}
-  <EntryModal id={modal.id} />
+  <EntryModal id={modal.id} edit={modal.edit} />
 {:else if modal.kind === 'add'}
   <AddFlow options={modal.options} />
 {:else if modal.kind === 'refresh'}

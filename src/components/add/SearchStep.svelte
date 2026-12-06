@@ -161,9 +161,10 @@
     if (busy) return;
     addingIndex = i;
     try {
-      const { id } = await entryFor(hit, true);
+      const { id, created } = await entryFor(hit, true);
       shelf.changed();
-      ui.openEntry(id);
+      if (created) ui.added(id);
+      else ui.openEntry(id);
     } catch (err) {
       ui.notify(`Couldn't add it: ${messageOf(err)}`, 'error');
       addingIndex = null;
@@ -190,6 +191,7 @@
       const done = await Promise.all(chosen.map((hit) => entryFor(hit, false)));
       const created = done.filter((d) => d.created).map((d) => d.id);
       shelf.changed();
+      ui.fresh = created[0] ?? null;
       ui.close();
       ui.notify(`Added ${plural(created.length, TYPE_NOUN[type], PLURAL[type])}.`, 'success', {
         label: 'Undo',

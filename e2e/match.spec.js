@@ -191,6 +191,8 @@ test('two copies of a book merge into one from Settings', async ({ page }) => {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(file))
   });
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported 2 entries/)).toBeVisible();
   await expect(page.getByText('1 pair looks like the same thing twice.')).toBeVisible();
   await page.getByRole('button', { name: 'Review' }).click();

@@ -59,10 +59,10 @@
   <Settings onclose={() => ui.closeSettings()} />
 {/if}
 
-<!-- The day, the name, then Settings (style.md §8.8). As the shelf scrolls, a
-     compact bar with the name, Settings and the tabs comes back on the way up
-     (FloatingBar). -->
-<div class="home" hidden={ui.settingsOpen}>
+<!-- The day, the name, then Settings (style.md §8.8). The library's tabs stay
+     pinned under the status bar as the shelf scrolls. -->
+<!-- .dd-screen: what slides going to Settings and back (style.md §11.2). -->
+<div class="home dd-screen" hidden={ui.settingsOpen}>
   <header class="site-header">
     <div class="title-block">
       <p class="eyebrow">{eyebrowDate(new Date())}</p>

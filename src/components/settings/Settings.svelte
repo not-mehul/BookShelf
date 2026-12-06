@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { Switch, reveal } from 'dusk-dawn';
   import { EGGS, eggsFound } from '../../util/delight';
+  import { haptics, setHaptics } from '../../state/haptics.svelte';
   import { getSetting } from '../../util/settings';
   import { pushBackHandler } from '../../platform/native';
   import Icon from '../Icon.svelte';
@@ -56,7 +58,7 @@
   }}
 />
 
-<section class="settings-screen" id="settingsScreen" aria-labelledby="settings-title">
+<section class="settings-screen dd-screen" id="settingsScreen" aria-labelledby="settings-title">
   <header class="screen-header">
     <button
       type="button"
@@ -81,7 +83,7 @@
         options={THEMES}
         value={theme.choice}
         label="Theme"
-        onchange={(choice) => void setTheme(choice)}
+        onchange={(choice, from) => void reveal(from, () => setTheme(choice))}
       />
     </div>
     <div class="settings-row">
@@ -96,6 +98,13 @@
         onchange={(scale) => chooseRatingScale(Number(scale) as RatingScale)}
       />
     </div>
+    <Switch
+      id="switchHaptics"
+      checked={haptics.on}
+      label="Haptics"
+      hint="A light tick as you choose, and a buzz when you finish something."
+      onchange={setHaptics}
+    />
   </div>
 
   {#if values}

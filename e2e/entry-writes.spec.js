@@ -19,6 +19,8 @@ async function importShelf(page, buffer, settings = {}) {
   await page
     .locator('input[type=file][accept*="json"]')
     .setInputFiles({ name: 'shelf.json', mimeType: 'application/json', buffer });
+  // The backup is shown beside the shelf first (style.md §8.27).
+  await page.getByRole('button', { name: 'Merge', exact: true }).click();
   await expect(page.getByText(/^Imported \d+ entries/)).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('dialog')).toHaveCount(0);
@@ -71,11 +73,10 @@ test.describe('with a TMDB key', () => {
     release();
     await expect(page.locator('dialog[open]')).toContainText('Denis Villeneuve');
     await expect(slider).toHaveAttribute('aria-valuetext', '4 of 5 stars');
-    expect(await stored(page, 'arrival')).toMatchObject({
-      rating: 4,
-      enriched: true,
-      creators: ['Denis Villeneuve']
-    });
+    // The details are written a moment after they show; the rating is still there.
+    await expect
+      .poll(() => stored(page, 'arrival'))
+      .toMatchObject({ rating: 4, enriched: true, creators: ['Denis Villeneuve'] });
   });
 });
 
